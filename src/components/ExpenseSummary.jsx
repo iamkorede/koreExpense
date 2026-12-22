@@ -3,14 +3,16 @@ import '../styles/ExpenseSummary.css'
 
 // Define color mapping for expense categories
 const DEFAULT_COLORS = {
-  'Food': '#FF6B6B',
-  'Transport': '#4ECDC4',
-  'Entertainment': '#FFE66D',
-  'Shopping': '#FF85C0',
-  'Health': '#95E1D3',
-  'Utilities': '#A8E6CF',
-  'Other': '#C7CEEA'
+  'food': '#FF6B6B',
+  'transport': '#4ECDC4',
+  'entertainment': '#FFE66D',
+  'shopping': '#FF85C0',
+  'health': '#95E1D3',
+  'utilities': '#A8E6CF',
+  'other': '#C7CEEA'
 }
+
+const DARK_TEXT_CATEGORIES = new Set(['entertainment', 'health', 'utilities', 'other'])
 
 /**
  * ExpenseSummary Component
@@ -23,8 +25,9 @@ const DEFAULT_COLORS = {
  *   - expenses: Array of expense objects
  */
 export default function ExpenseSummary({ expenses }) {
-  // Calculate total amount spent by adding all expense amounts
-  const totalAmount = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const amounts = expenses.map(expense => Number(expense.amount) || 0)
+  // Calculate total amount spent by adding all numeric expense amounts
+  const totalAmount = amounts.reduce((sum, amount) => sum + amount, 0)
 
   /**
    * getCategoryBreakdown: Groups expenses by category and sums amounts
@@ -32,13 +35,12 @@ export default function ExpenseSummary({ expenses }) {
    */
   const getCategoryBreakdown = () => {
     const breakdown = {}
-    expenses.forEach(expense => {
-      // Initialize category if it doesn't exist yet
-      if (!breakdown[expense.category]) {
-        breakdown[expense.category] = 0
+    expenses.forEach((expense, idx) => {
+      const category = (expense.category || 'Other').trim() || 'Other'
+      if (!breakdown[category]) {
+        breakdown[category] = 0
       }
-      // Add this expense amount to the category total
-      breakdown[expense.category] += expense.amount
+      breakdown[category] += amounts[idx]
     })
     return breakdown
   }
@@ -69,15 +71,20 @@ export default function ExpenseSummary({ expenses }) {
           <div className="category-list">
             {/* Display top 3 spending categories */}
             {topCategories.map(([category, amount]) => {
-              const categoryColor = DEFAULT_COLORS[category] || '#A8A8A8'
-              // Calculate percentage of total spending
-              const percentage = ((amount / totalAmount) * 100).toFixed(1)
+              const key = category.toLowerCase()
+              const categoryColor = DEFAULT_COLORS[key] || '#7B8794'
+              const textColor = DARK_TEXT_CATEGORIES.has(key) ? '#1f2937' : '#ffffff'
+              // Calculate percentage of total spending safely (avoid NaN on 0 total)
+              const percentage = totalAmount > 0 ? ((amount / totalAmount) * 100).toFixed(1) : '0.0'
               return (
                 <div key={category} className="category-item">
                   <div className="category-header">
                     <span className="category-name">
                       {/* Category badge with first letter */}
-                      <span className="category-badge" style={{ backgroundColor: categoryColor }}>
+                      <span
+                        className="category-badge"
+                        style={{ backgroundColor: categoryColor, color: textColor }}
+                      >
                         {category.charAt(0).toUpperCase()}
                       </span>
                       {category}
@@ -119,7 +126,7 @@ export default function ExpenseSummary({ expenses }) {
           <div className="stat-label">Highest</div>
           <div className="stat-value">
             {/* Find the maximum amount from all expenses */}
-            ₦{expenses.length > 0 ? Math.max(...expenses.map(e => e.amount)).toFixed(2) : '0.00'}
+            ₦{amounts.length > 0 ? Math.max(...amounts).toFixed(2) : '0.00'}
           </div>
         </div>
       </div>

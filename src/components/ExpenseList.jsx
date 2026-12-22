@@ -3,14 +3,16 @@ import '../styles/ExpenseList.css'
 
 // Define color mapping for expense categories
 const DEFAULT_COLORS = {
-  'Food': '#FF6B6B',
-  'Transport': '#4ECDC4',
-  'Entertainment': '#FFE66D',
-  'Shopping': '#FF85C0',
-  'Health': '#95E1D3',
-  'Utilities': '#A8E6CF',
-  'Other': '#C7CEEA'
+  'food': '#FF6B6B',
+  'transport': '#4ECDC4',
+  'entertainment': '#FFE66D',
+  'shopping': '#FF85C0',
+  'health': '#95E1D3',
+  'utilities': '#A8E6CF',
+  'other': '#C7CEEA'
 }
+
+const DARK_TEXT_CATEGORIES = new Set(['entertainment', 'health', 'utilities', 'other'])
 
 /**
  * ExpenseList Component
@@ -18,18 +20,37 @@ const DEFAULT_COLORS = {
  * Props:
  *   - expenses: Array of expense objects to display
  *   - onDeleteExpense: Callback function to delete an expense
+ *   - loading: Whether expenses are currently loading
  */
-export default function ExpenseList({ expenses, onDeleteExpense }) {
+export default function ExpenseList({ expenses, onDeleteExpense, loading = false }) {
   /**
    * getCategoryColor: Returns the color for a given category
    * If category is not in DEFAULT_COLORS, returns a neutral gray
    */
   const getCategoryColor = (categoryName) => {
-    return DEFAULT_COLORS[categoryName] || '#A8A8A8'
+    const key = (categoryName || 'Other').trim().toLowerCase()
+    return DEFAULT_COLORS[key] || '#7B8794'
+  }
+
+  const getCategoryTextColor = (categoryName) => {
+    const key = (categoryName || 'Other').trim().toLowerCase()
+    return DARK_TEXT_CATEGORIES.has(key) ? '#1f2937' : '#ffffff'
+  }
+
+  // Format date safely without timezone day-shift for YYYY-MM-DD / UTC midnight strings
+  const formatDate = (dateValue) => {
+    const parsed = new Date(dateValue)
+    if (Number.isNaN(parsed.getTime())) return ''
+    return parsed.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      timeZone: 'UTC',
+    })
   }
 
   // Sort expenses by date in descending order (newest first)
-  const sortedExpenses = [...expenses].sort((a, b) => 
+  const sortedExpenses = [...expenses].sort((a, b) =>
     new Date(b.date) - new Date(a.date)
   )
 
@@ -37,8 +58,12 @@ export default function ExpenseList({ expenses, onDeleteExpense }) {
   return (
     <div className="expense-list-container">
       <h2>Transactions</h2>
-      {/* Show empty state if no expenses, otherwise show expense list */}
-      {sortedExpenses.length === 0 ? (
+      {/* Show loading / empty state or expense list */}
+      {loading ? (
+        <div className="empty-state">
+          <p>Loading expenses…</p>
+        </div>
+      ) : sortedExpenses.length === 0 ? (
         <div className="empty-state">
           <p>No Expenses yet</p>
           <p className="text-small">Add your first expense to get started</p>
@@ -47,32 +72,30 @@ export default function ExpenseList({ expenses, onDeleteExpense }) {
         <div className="expense-list">
           {/* Map through sorted expenses and render each one */}
           {sortedExpenses.map(expense => {
-            const categoryColor = getCategoryColor(expense.category)
+            const category = (expense.category || 'Other').trim() || 'Other'
+            const categoryColor = getCategoryColor(category)
+            const textColor = getCategoryTextColor(category)
+            const amount = Number(expense.amount) || 0
             return (
               <div key={expense.id} className="expense-item">
                 {/* Category badge with first letter */}
-                <div 
-                  className="expense-icon" 
-                  style={{ backgroundColor: categoryColor }}
+                <div
+                  className="expense-icon"
+                  style={{ backgroundColor: categoryColor, color: textColor }}
                 >
-                  {expense.category.charAt(0).toUpperCase()}
+                  {category.charAt(0).toUpperCase()}
                 </div>
                 {/* Expense details: description and amount */}
                 <div className="expense-details">
                   <div className="expense-header">
                     <p className="expense-description">{expense.description}</p>
-                    <p className="expense-amount">₦{expense.amount.toFixed(2)}</p>
+                    <p className="expense-amount">₦{amount.toFixed(2)}</p>
                   </div>
                   {/* Category and date information */}
                   <div className="expense-footer">
-                    <span className="expense-category">{expense.category}</span>
+                    <span className="expense-category">{category}</span>
                     <span className="expense-date">
-                      {/* Format date as: Jan 15, 2026 */}
-                      {new Date(expense.date).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                      })}
+                      {formatDate(expense.date)}
                     </span>
                   </div>
                 </div>
