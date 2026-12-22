@@ -2,16 +2,12 @@
 import { useState } from 'react'
 import '../styles/ExpenseForm.css'
 
-// Define default color mapping for different expense categories
-// Users can enter any category name, and it will use a default color if not predefined
-const DEFAULT_COLORS = {
-  'Food': '#FF6B6B',
-  'Transport': '#1b2020',
-  'Entertainment': '#FFE66D',
-  'Shopping': '#FF85C0',
-  'Health': '#95E1D3',
-  'Utilities': '#A8E6CF',
-  'Other': '#0e0f13'
+function getTodayDate() {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 /**
@@ -20,14 +16,16 @@ const DEFAULT_COLORS = {
  * Props:
  *   - onAddExpense: Callback function to handle adding a new expense
  */
-export default function ExpenseForm({ onAddExpense}) {
+export default function ExpenseForm({ onAddExpense }) {
   // Initialize form state with empty values and today's date
   const [formData, setFormData] = useState({
     description: '', // What the expense was for
     amount: '',      // How much was spent
-    category: '', // Category of the expense (user-defined)
-    date: new Date().toISOString().split('T')[0] // Today's date in YYYY-MM-DD format
+    category: '',    // Category of the expense (user-defined)
+    date: getTodayDate(), // Today's local date in YYYY-MM-DD format
   })
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   /**
    * handleChange: Updates form state as user types
@@ -43,27 +41,51 @@ export default function ExpenseForm({ onAddExpense}) {
 
   /**
    * handleSubmit: Processes form submission
-   * - Validates that description and amount are provided
+   * - Validates that description, positive amount, and category are provided
    * - Converts amount string to a number
    * - Calls parent component callback with expense data
-   * - Resets form to initial state
+   * - Resets form to initial state only on success
    */
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault() // Prevent page reload
-    // Check if description is not empty and amount is provided
-    if (formData.description.trim() && formData.amount) {
-      // Call parent callback with the new expense
-      onAddExpense({
-        ...formData,
-        amount: parseFloat(formData.amount) // Convert string to number
+    setError('')
+
+    const description = formData.description.trim()
+    const category = formData.category.trim()
+    const amount = parseFloat(formData.amount)
+
+    if (!description) {
+      setError('Please enter a description.')
+      return
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Please enter an amount greater than 0.')
+      return
+    }
+    if (!category) {
+      setError('Please enter a category.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await onAddExpense({
+        description,
+        amount,
+        category,
+        date: formData.date,
       })
-      // Clear form for next entry
+      // Clear form for next entry only after the request succeeds
       setFormData({
         description: '',
         amount: '',
         category: '',
-        date: new Date().toISOString().split('T')[0]
+        date: getTodayDate(),
       })
+    } catch (err) {
+      setError(err.message || 'Failed to add expense. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -73,6 +95,8 @@ export default function ExpenseForm({ onAddExpense}) {
       <h2>Add New Expense</h2>
       {/* Form handles the expense submission */}
       <form onSubmit={handleSubmit} className="expense-form">
+        {error && <p className="form-error" role="alert">{error}</p>}
+
         {/* Description field - what the expense was for */}
         <div className="form-group">
           <label htmlFor="description">Description</label>
@@ -99,7 +123,7 @@ export default function ExpenseForm({ onAddExpense}) {
             onChange={handleChange}
             placeholder="0.00"
             step="0.01" // Allow 2 decimal places
-            min="0" // Prevent negative amounts
+            min="0.01" // Backend rejects 0 and negative amounts
             autoComplete='off'
             required
           />
@@ -134,8 +158,8 @@ export default function ExpenseForm({ onAddExpense}) {
         </div>
 
         {/* Submit button - triggers form validation and adds expense */}
-        <button type="submit" className="submit-btn">
-          Add Expense
+        <button type="submit" className="submit-btn" disabled={submitting}>
+          {submitting ? 'Adding…' : 'Add Expense'}
         </button>
       </form>
     </div>

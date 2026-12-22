@@ -78,7 +78,10 @@ function Auth({ onAuth }) {
           <button
             type="button"
             className="auth-switch-link"
-            onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
+            onClick={() => {
+              setError('')
+              setMode(mode === 'login' ? 'signup' : 'login')
+            }}
           >
             {mode === 'login' ? 'Sign up' : 'Log in'}
           </button>
